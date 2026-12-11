@@ -1582,6 +1582,11 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
         } else {
             super.show();
         }
+        if (attachedFragment == null) {
+            org.telegram.messenger.FontApplier.installOnDialog(this);
+        } else {
+            org.telegram.messenger.FontApplier.install(container);
+        }
         setShowing(true);
         if (focusable) {
             getWindow().setSoftInputMode(focusableSoftInputMode);
