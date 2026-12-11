@@ -13,6 +13,8 @@ import android.app.Activity;
 import android.app.Application;
 import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.graphics.Typeface;
+import android.os.Bundle;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
@@ -279,6 +281,58 @@ public class ApplicationLoader extends Application {
         super();
     }
 
+    private static void applyCustomFont() {
+        try {
+            Typeface custom = AndroidUtilities.getTypeface("fonts/rregular.ttf");
+            if (custom == null) {
+                return;
+            }
+            // 1) open hidden APIs if the HiddenApiBypass library is on the classpath
+            try {
+                Class<?> bypass = Class.forName("org.lsposed.hiddenapibypass.HiddenApiBypass");
+                bypass.getMethod("addHiddenApiExemptions", String[].class).invoke(null, (Object) new String[]{"L"});
+            } catch (Throwable ignore) {
+            }
+            // 2) public static fields
+            String[] names = {"DEFAULT", "DEFAULT_BOLD", "SANS_SERIF", "SERIF"};
+            for (String n : names) {
+                try {
+                    java.lang.reflect.Field f = Typeface.class.getDeclaredField(n);
+                    f.setAccessible(true);
+                    f.set(null, custom);
+                } catch (Throwable ignore) {
+                }
+            }
+            // 3) system default typeface (affects every Paint/TextView without explicit typeface)
+            try {
+                java.lang.reflect.Method m = Typeface.class.getDeclaredMethod("setDefault", Typeface.class);
+                m.setAccessible(true);
+                m.invoke(null, custom);
+            } catch (Throwable ignore) {
+            }
+            // 4) system font map (sans-serif, sans-serif-medium, ...)
+            try {
+                java.lang.reflect.Field f = Typeface.class.getDeclaredField("sSystemFontMap");
+                f.setAccessible(true);
+                @SuppressWarnings("unchecked")
+                java.util.Map<String, Typeface> map = (java.util.Map<String, Typeface>) f.get(null);
+                if (map != null) {
+                    String[] keys = {"default", "sans-serif", "sans-serif-medium", "sans-serif-light", "sans-serif-thin",
+                            "sans-serif-black", "sans-serif-condensed", "sans-serif-condensed-light", "sans-serif-condensed-medium"};
+                    for (String k : keys) {
+                        try {
+                            map.put(k, custom);
+                        } catch (Throwable ignore) {
+                        }
+                    }
+                }
+            } catch (Throwable ignore) {
+            }
+        } catch (Throwable e) {
+            FileLog.e(e);
+        }
+    }
+
     @Override
     public void onCreate() {
         applicationLoaderInstance = this;
@@ -289,6 +343,26 @@ public class ApplicationLoader extends Application {
         }
 
         super.onCreate();
+
+        applyCustomFont();
+        // TEMPORARY DEBUG: shows whether the custom font was loaded (remove after testing)
+        try {
+            final boolean ok = AndroidUtilities.getTypeface("fonts/rregular.ttf") != null
+                    && AndroidUtilities.lastFontError == null;
+            final String msg = ok ? "Font loaded OK" : "Font FAILED: " + AndroidUtilities.lastFontError;
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() ->
+                    android.widget.Toast.makeText(applicationContext, msg, android.widget.Toast.LENGTH_LONG).show());
+        } catch (Throwable ignore) {
+        }
+        registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
+            @Override public void onActivityCreated(android.app.Activity a, Bundle b) { }
+            @Override public void onActivityStarted(android.app.Activity a) { FontApplier.install(a.getWindow().getDecorView()); }
+            @Override public void onActivityResumed(android.app.Activity a) { FontApplier.install(a.getWindow().getDecorView()); }
+            @Override public void onActivityPaused(android.app.Activity a) { }
+            @Override public void onActivityStopped(android.app.Activity a) { }
+            @Override public void onActivitySaveInstanceState(android.app.Activity a, Bundle b) { }
+            @Override public void onActivityDestroyed(android.app.Activity a) { }
+        });
 
         // AndroidUtilities must be initialized before FileLog
         final String helloWorld = AndroidUtilities.getHelloWorld();
