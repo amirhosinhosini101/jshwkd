@@ -254,6 +254,7 @@ public class AndroidUtilities {
     public final static String TYPEFACE_ROBOTO_MEDIUM_ITALIC = "fonts/rmediumitalic.ttf";
     public final static String TYPEFACE_ROBOTO_MONO = "fonts/rmono.ttf";
     public final static String TYPEFACE_MERRIWEATHER_BOLD = "fonts/mw_bold.ttf";
+    public final static String TYPEFACE_CUSTOM = "fonts/fontmamad.ttf";
 
     public static Typeface mediumTypeface;
     public static ThreadLocal<byte[]> readBufferLocal = new ThreadLocal<>();
@@ -261,7 +262,7 @@ public class AndroidUtilities {
 
     public static Typeface bold() {
         if (mediumTypeface == null) {
-            if (SharedConfig.useSystemBoldFont && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            if (false && SharedConfig.useSystemBoldFont && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 mediumTypeface = Typeface.create(null, 500, false);
             } else {
                 mediumTypeface = getTypeface(TYPEFACE_ROBOTO_MEDIUM);
@@ -2389,35 +2390,57 @@ public class AndroidUtilities {
         return result;
     }
 
+    public static String lastFontError = null;
+
     public static Typeface getTypeface(String assetPath) {
         synchronized (typefaceCache) {
-            if (!typefaceCache.containsKey(assetPath)) {
+            Typeface cached = typefaceCache.get(assetPath);
+            if (cached != null) {
+                return cached;
+            }
+            boolean isMono = assetPath.contains("rmono");
+            String realPath = isMono ? assetPath : TYPEFACE_CUSTOM;
+            android.content.res.AssetManager am = ApplicationLoader.applicationContext.getAssets();
+            Typeface t = null;
+            try {
+                t = Typeface.createFromAsset(am, realPath);
+            } catch (Throwable e) {
+                lastFontError = realPath + ": " + e.getMessage();
+            }
+            if (t == null && Build.VERSION.SDK_INT >= 26) {
                 try {
-                    Typeface t;
-                    if (Build.VERSION.SDK_INT >= 26) {
-                        Typeface.Builder builder = new Typeface.Builder(ApplicationLoader.applicationContext.getAssets(), assetPath);
-                        if (assetPath.contains("rextrabold")) {
-                            builder.setWeight(800);
-                        }
-                        if (assetPath.contains("medium") || assetPath.contains("rbold")) {
-                            builder.setWeight(700);
-                        }
-                        if (assetPath.contains("italic")) {
-                            builder.setItalic(true);
-                        }
-                        t = builder.build();
-                    } else {
-                        t = Typeface.createFromAsset(ApplicationLoader.applicationContext.getAssets(), assetPath);
-                    }
-                    typefaceCache.put(assetPath, t);
-                } catch (Exception e) {
-                    if (BuildVars.LOGS_ENABLED) {
-                        FileLog.e("Could not get typeface '" + assetPath + "' because " + e.getMessage());
-                    }
-                    return null;
+                    t = new Typeface.Builder(am, realPath).build();
+                } catch (Throwable e) {
+                    lastFontError = realPath + ": " + e.getMessage();
                 }
             }
-            return typefaceCache.get(assetPath);
+            if (t != null && !isMono) {
+                // the font has a single weight, so emphasis is simulated for bold/italic requests
+                boolean bold = assetPath.contains("medium") || assetPath.contains("bold");
+                boolean italic = assetPath.contains("italic");
+                if (bold && italic) {
+                    t = Typeface.create(t, Typeface.BOLD_ITALIC);
+                } else if (bold) {
+                    t = Typeface.create(t, Typeface.BOLD);
+                } else if (italic) {
+                    t = Typeface.create(t, Typeface.ITALIC);
+                }
+            }
+            if (t == null && !isMono) {
+                // fall back to the original Telegram font so the app never ends up without a typeface
+                try {
+                    t = Typeface.createFromAsset(am, assetPath);
+                } catch (Throwable ignore) {
+                }
+            }
+            if (t == null) {
+                if (BuildVars.LOGS_ENABLED) {
+                    FileLog.e("Could not get typeface '" + assetPath + "' because " + lastFontError);
+                }
+                return null;
+            }
+            typefaceCache.put(assetPath, t);
+            return t;
         }
     }
 
