@@ -345,15 +345,6 @@ public class ApplicationLoader extends Application {
         super.onCreate();
 
         applyCustomFont();
-        // TEMPORARY DEBUG: shows whether the custom font was loaded (remove after testing)
-        try {
-            final boolean ok = AndroidUtilities.getTypeface("fonts/rregular.ttf") != null
-                    && AndroidUtilities.lastFontError == null;
-            final String msg = ok ? "Font loaded OK" : "Font FAILED: " + AndroidUtilities.lastFontError;
-            new android.os.Handler(android.os.Looper.getMainLooper()).post(() ->
-                    android.widget.Toast.makeText(applicationContext, msg, android.widget.Toast.LENGTH_LONG).show());
-        } catch (Throwable ignore) {
-        }
         registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
             @Override public void onActivityCreated(android.app.Activity a, Bundle b) { }
             @Override public void onActivityStarted(android.app.Activity a) { FontApplier.install(a.getWindow().getDecorView()); }
