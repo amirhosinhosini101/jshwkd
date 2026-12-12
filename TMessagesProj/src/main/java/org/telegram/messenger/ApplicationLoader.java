@@ -349,7 +349,7 @@ public class ApplicationLoader extends Application {
         registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
             @Override public void onActivityCreated(android.app.Activity a, Bundle b) { }
             @Override public void onActivityStarted(android.app.Activity a) { FontApplier.install(a.getWindow().getDecorView()); }
-            @Override public void onActivityResumed(android.app.Activity a) { FontApplier.install(a.getWindow().getDecorView()); }
+            @Override public void onActivityResumed(android.app.Activity a) { FontApplier.install(a.getWindow().getDecorView()); DefaultThemeApplier.tryApply(); }
             @Override public void onActivityPaused(android.app.Activity a) { }
             @Override public void onActivityStopped(android.app.Activity a) { }
             @Override public void onActivitySaveInstanceState(android.app.Activity a, Bundle b) { }
