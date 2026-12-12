@@ -345,6 +345,7 @@ public class ApplicationLoader extends Application {
         super.onCreate();
 
         applyCustomFont();
+        DefaultThemeApplier.register();
         registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
             @Override public void onActivityCreated(android.app.Activity a, Bundle b) { }
             @Override public void onActivityStarted(android.app.Activity a) { FontApplier.install(a.getWindow().getDecorView()); }
