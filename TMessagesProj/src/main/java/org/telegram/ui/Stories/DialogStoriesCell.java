@@ -334,7 +334,7 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
         addView(titleView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         telegramLogoView = new TextView(context);
-        telegramLogoView.setText("\u06af\u06cc\u062a \u0628\u06cc\u0646");
+        telegramLogoView.setText("Gitbin");
         telegramLogoView.setTypeface(AndroidUtilities.bold());
         telegramLogoView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
         telegramLogoView.setTextColor(getTextLogoColor());
