@@ -3,6 +3,7 @@ package org.telegram.messenger;
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.SystemClock;
 
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.Theme;
@@ -11,8 +12,8 @@ import org.telegram.ui.Components.ChatThemeBottomSheet;
 import java.util.ArrayList;
 
 /**
- * Applies the diamond (💎) color theme once, the first time the server theme list is loaded,
- * but only if the user is still on the untouched default theme.
+ * Applies the diamond color theme once for a user who is still on the untouched default theme.
+ * It retries on every activity resume and whenever the server theme list changes, until it succeeds.
  */
 public class DefaultThemeApplier implements NotificationCenter.NotificationCenterDelegate {
 
@@ -20,6 +21,7 @@ public class DefaultThemeApplier implements NotificationCenter.NotificationCente
     private static final String KEY_DONE = "diamond_theme_done";
     private static final String DIAMOND = "\uD83D\uDC8E";
     private static DefaultThemeApplier instance;
+    private static long lastLoadRequest;
 
     public static void register() {
         try {
@@ -28,6 +30,7 @@ public class DefaultThemeApplier implements NotificationCenter.NotificationCente
             }
             instance = new DefaultThemeApplier();
             NotificationCenter.getGlobalInstance().addObserver(instance, NotificationCenter.emojiPreviewThemesChanged);
+            NotificationCenter.getGlobalInstance().addObserver(instance, NotificationCenter.mainUserInfoChanged);
         } catch (Throwable e) {
             FileLog.e(e);
         }
@@ -41,24 +44,38 @@ public class DefaultThemeApplier implements NotificationCenter.NotificationCente
         ApplicationLoader.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_DONE, true).apply();
         if (instance != null) {
             NotificationCenter.getGlobalInstance().removeObserver(instance, NotificationCenter.emojiPreviewThemesChanged);
+            NotificationCenter.getGlobalInstance().removeObserver(instance, NotificationCenter.mainUserInfoChanged);
             instance = null;
         }
     }
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
-        if (id != NotificationCenter.emojiPreviewThemesChanged) {
-            return;
-        }
+        tryApply();
+        AndroidUtilities.runOnUIThread(DefaultThemeApplier::tryApply, 600);
+    }
+
+    public static void tryApply() {
         try {
-            ArrayList<ChatThemeBottomSheet.ChatThemeItem> items = MediaDataController.getInstance(UserConfig.selectedAccount).defaultEmojiThemes;
+            if (isDone()) {
+                return;
+            }
+            int account = UserConfig.selectedAccount;
+            if (!UserConfig.getInstance(account).isClientActivated()) {
+                return;
+            }
+            ArrayList<ChatThemeBottomSheet.ChatThemeItem> items = MediaDataController.getInstance(account).defaultEmojiThemes;
             if (items == null || items.isEmpty()) {
+                long now = SystemClock.elapsedRealtime();
+                if (now - lastLoadRequest > 60000) {
+                    lastLoadRequest = now;
+                    Theme.loadRemoteThemes(account, true);
+                }
                 return;
             }
             // the user already picked another theme: never override it
             Theme.ThemeInfo active = Theme.getActiveTheme();
             if (active == null || !"Blue".equals(active.getKey()) || active.currentAccentId != Theme.DEFALT_THEME_ACCENT_ID) {
-                markDone();
                 return;
             }
             int themeIndex = !Theme.isCurrentThemeDay() ? 2 : 0;
@@ -80,7 +97,7 @@ public class DefaultThemeApplier implements NotificationCenter.NotificationCente
                     if (info != null) {
                         Theme.ThemeAccent accent = info.accentsByThemeId.get(theme.id);
                         if (accent == null) {
-                            accent = info.createNewAccent(theme, UserConfig.selectedAccount);
+                            accent = info.createNewAccent(theme, account);
                         }
                         accentId = accent.id;
                         info.setCurrentAccentId(accentId);
