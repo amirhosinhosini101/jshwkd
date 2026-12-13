@@ -9528,19 +9528,13 @@ public class Theme {
                         final int w = Math.min(AndroidUtilities.displaySize.x, AndroidUtilities.displaySize.y);
                         final int h = Math.max(AndroidUtilities.displaySize.x, AndroidUtilities.displaySize.y);
 
-                        boolean usedFallbackPattern = false;
                         if (wallpaperDocument != null) {
                             File f = FileLoader.getInstance(UserConfig.selectedAccount).getPathToAttach(wallpaperDocument, true);
                             patternBitmap = SvgHelper.getBitmap(f, w, h, false, SvgHelper.ScaleMode.ByWidth);
                         } else {
                             patternBitmap = SvgHelper.getBitmap(R.raw.default_pattern, w, h, Color.WHITE, 1f, SvgHelper.ScaleMode.ByWidth);
                         }
-                        if (patternBitmap == null) {
-                            // the theme pattern is not downloaded (yet): use the bundled doodle pattern, without caching it as the theme file
-                            patternBitmap = SvgHelper.getBitmap(R.raw.default_pattern, w, h, Color.WHITE, 1f, SvgHelper.ScaleMode.ByWidth);
-                            usedFallbackPattern = true;
-                        }
-                        if (patternBitmap != null && !usedFallbackPattern) {
+                        if (patternBitmap != null) {
                             FileOutputStream stream = null;
                             try {
                                 stream = new FileOutputStream(wallpaperFile);
