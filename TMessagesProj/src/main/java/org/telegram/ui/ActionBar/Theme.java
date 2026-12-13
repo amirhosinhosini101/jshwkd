@@ -230,7 +230,7 @@ public class Theme {
                 }
                 for (int a = 0, N = info.themeAccents.size(); a < N; a++) {
                     ThemeAccent accent = info.themeAccents.get(a);
-                    if (TextUtils.isEmpty(accent.patternSlug)) {
+                    if (accent.id == DEFALT_THEME_ACCENT_ID || TextUtils.isEmpty(accent.patternSlug)) {
                         continue;
                     }
                     if (accentsToLoad == null) {
@@ -1589,7 +1589,7 @@ public class Theme {
                 return false;
             }
             if (currentAccentId == DEFALT_THEME_ACCENT_ID) {
-                return true;
+                return false;
             }
             ThemeAccent defaultAccent = themeAccentsMap.get(DEFALT_THEME_ACCENT_ID);
             ThemeAccent accent = themeAccentsMap.get(currentAccentId);
@@ -1608,7 +1608,7 @@ public class Theme {
                 return false;
             }
             if (currentAccentId == DEFALT_THEME_ACCENT_ID) {
-                return true;
+                return false;
             }
             ThemeAccent defaultAccent = themeAccentsMap.get(DEFALT_THEME_ACCENT_ID);
             ThemeAccent accent = themeAccentsMap.get(currentAccentId);
@@ -1628,7 +1628,7 @@ public class Theme {
                 return false;
             }
             if (currentAccentId == DEFALT_THEME_ACCENT_ID) {
-                return true;
+                return false;
             }
             ThemeAccent defaultAccent = themeAccentsMap.get(DEFALT_THEME_ACCENT_ID);
             ThemeAccent accent = themeAccentsMap.get(currentAccentId);
@@ -1804,14 +1804,6 @@ public class Theme {
             a.myMessagesGradientAccentColor2 = 0;
             a.myMessagesGradientAccentColor3 = 0;
             a.myMessagesAnimated = false;
-            a.backgroundOverrideColor = getWallpaperColor(9944811);
-            a.backgroundGradientOverrideColor1 = getWallpaperColor(11659754);
-            a.backgroundGradientOverrideColor2 = getWallpaperColor(13021679);
-            a.backgroundGradientOverrideColor3 = getWallpaperColor(15710172);
-            a.backgroundRotation = 0;
-            a.patternSlug = "p-pXcflrmFIBAAAAvXYQk-mCwZU";
-            a.patternIntensity = 0.5f;
-            a.patternMotion = false;
         }
 
         @UiThread
@@ -9312,6 +9304,9 @@ public class Theme {
     }
 
     public static boolean hasWallpaperFromTheme() {
+        if (currentTheme.firstAccentIsDefault && currentTheme.currentAccentId == DEFALT_THEME_ACCENT_ID) {
+            return false;
+        }
         return currentColors.indexOfKey(key_chat_wallpaper) >= 0 || themedWallpaperFileOffset > 0 || !TextUtils.isEmpty(themedWallpaperLink);
     }
 
@@ -9355,7 +9350,7 @@ public class Theme {
         if (wallpaper != null) {
             return;
         }
-        boolean defaultTheme = false;
+        boolean defaultTheme = currentTheme.firstAccentIsDefault && currentTheme.currentAccentId == DEFALT_THEME_ACCENT_ID;
         File wallpaperFile;
         boolean wallpaperMotion;
         ThemeAccent accent = currentTheme.getAccent(false);
@@ -9443,7 +9438,7 @@ public class Theme {
             int prevoiusPhase,
             boolean local
     ) {
-        boolean defaultTheme = false;
+        boolean defaultTheme = currentTheme.firstAccentIsDefault && currentTheme.currentAccentId == DEFALT_THEME_ACCENT_ID;
         ThemeAccent accent = currentTheme.getAccent(false);
         File wallpaperFile = accent != null ? accent.getPathToWallpaper() : null;
         boolean wallpaperMotion = accent != null && accent.patternMotion;
@@ -9706,7 +9701,7 @@ public class Theme {
     }
 
     public static Drawable createDefaultWallpaper(int w, int h) {
-        MotionBackgroundDrawable motionBackgroundDrawable = new MotionBackgroundDrawable(0xffdbddbb, 0xff6ba587, 0xffd5d88d, 0xff88b884, w != 0);
+        MotionBackgroundDrawable motionBackgroundDrawable = new MotionBackgroundDrawable(0xff97beeb, 0xffb1e9ea, 0xffc6b1ef, 0xffefb7dc, w != 0);
         if (w <= 0 || h <= 0) {
             w = Math.min(AndroidUtilities.displaySize.x, AndroidUtilities.displaySize.y);
             h = Math.max(AndroidUtilities.displaySize.x, AndroidUtilities.displaySize.y);
