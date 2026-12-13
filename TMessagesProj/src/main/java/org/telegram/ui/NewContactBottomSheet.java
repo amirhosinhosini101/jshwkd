@@ -110,6 +110,17 @@ import java.util.Objects;
 
 public class NewContactBottomSheet extends BottomSheet implements AdapterView.OnItemSelectedListener {
 
+    // Persian text for Persian UI, English text for everything else
+    private static String tr(String fa, String en) {
+        try {
+            final LocaleController.LocaleInfo info = LocaleController.getInstance().getCurrentLocaleInfo();
+            final String code = info != null && info.shortName != null ? info.shortName : java.util.Locale.getDefault().getLanguage();
+            return code.toLowerCase().startsWith("fa") ? fa : en;
+        } catch (Throwable e) {
+            return en;
+        }
+    }
+
     private LinearLayout contentLayout;
     private ContextProgressView editDoneItemProgress;
     private OutlineEditText firstNameField;
@@ -943,10 +954,10 @@ public class NewContactBottomSheet extends BottomSheet implements AdapterView.On
         final Utilities.Callback<TLRPC.User> onUser = user -> {
             if (user == null) {
                 phoneStatusView.setImageDrawable(null);
-                underPhoneTextView.setText(AndroidUtilities.replaceArrows(AndroidUtilities.replaceSingleTag("This phone number is not on Telegram. **Invite >**", () -> {
+                underPhoneTextView.setText(AndroidUtilities.replaceArrows(AndroidUtilities.replaceSingleTag(tr("\u0627\u06cc\u0646 \u0634\u0645\u0627\u0631\u0647 \u062f\u0631 \u06af\u06cc\u062a \u0628\u06cc\u0646 \u0646\u06cc\u0633\u062a. **\u062f\u0639\u0648\u062a >**", "This phone number is not on Gitbin. **Invite >**"), () -> {
                     final Intent intent = new Intent(Intent.ACTION_VIEW);
                     intent.setData(Uri.parse("sms:+" + phone));
-                    intent.putExtra("sms_body", LocaleController.formatString(R.string.InviteText2, "https://telegram.org/dl"));
+                    intent.putExtra("sms_body", tr("\u0633\u0644\u0627\u0645\u060c \u0645\u0646 \u0627\u0632 \u06af\u06cc\u062a \u0628\u06cc\u0646 \u0628\u0631\u0627\u06cc \u06af\u0641\u062a\u06af\u0648 \u0627\u0633\u062a\u0641\u0627\u062f\u0647 \u0645\u06cc\u200c\u06a9\u0646\u0645. \u0628\u0647 \u0645\u0646 \u0628\u067e\u06cc\u0648\u0646\u062f! \u06af\u06cc\u062a \u0628\u06cc\u0646 \u0631\u0627 \u0627\u0632 \u0627\u06cc\u0646\u062c\u0627 \u062f\u0627\u0646\u0644\u0648\u062f \u06a9\u0646: https://GitBin.site/dl", "Hey, I'm using Gitbin to chat. Join me! Download it here: https://GitBin.site/dl"));
                     getContext().startActivity(intent);
                 }), true, dp(8f / 3f), dp(1)));
             } else {
@@ -954,7 +965,7 @@ public class NewContactBottomSheet extends BottomSheet implements AdapterView.On
                 drawable.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlueIcon), PorterDuff.Mode.SRC_IN));
                 phoneStatusView.setImageDrawable(drawable);
                 if (user.contact) {
-                    underPhoneTextView.setText(AndroidUtilities.replaceArrows(AndroidUtilities.replaceSingleTag("This phone number is already in your contacts. **View >**", () -> {
+                    underPhoneTextView.setText(AndroidUtilities.replaceArrows(AndroidUtilities.replaceSingleTag(tr("\u0627\u06cc\u0646 \u0634\u0645\u0627\u0631\u0647 \u0627\u0632 \u0642\u0628\u0644 \u062f\u0631 \u0645\u062e\u0627\u0637\u0628\u06cc\u0646 \u0634\u0645\u0627 \u0647\u0633\u062a. **\u0645\u0634\u0627\u0647\u062f\u0647 >**", "This phone number is already in your contacts. **View >**"), () -> {
                         dismiss();
 
                         final BaseFragment lastFragment = LaunchActivity.getSafeLastFragment();
@@ -963,7 +974,7 @@ public class NewContactBottomSheet extends BottomSheet implements AdapterView.On
                         }
                     }), true, dp(8f / 3f), dp(1)));
                 } else {
-                    underPhoneTextView.setText("This phone number is on Telegram.");
+                    underPhoneTextView.setText(tr("\u0627\u06cc\u0646 \u0634\u0645\u0627\u0631\u0647 \u062f\u0631 \u06af\u06cc\u062a \u0628\u06cc\u0646 \u0647\u0633\u062a.", "This phone number is on Gitbin."));
                 }
             }
             updateBottomTranslation(false);
