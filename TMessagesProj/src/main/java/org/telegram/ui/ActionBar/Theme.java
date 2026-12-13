@@ -1793,6 +1793,31 @@ public class Theme {
                 }
             }
             accentBaseColor = themeAccentsMap.get(0).accentColor;
+            if ("Dark Blue".equals(name) || "Night".equals(name)) {
+                ThemeAccent nightHome = themeAccentsMap.get(0);
+                if (nightHome != null) {
+                    applyDiamondNightLook(nightHome);
+                }
+            }
+        }
+
+        // Night variant of the diamond chat theme for the default dark themes.
+        private void applyDiamondNightLook(ThemeAccent a) {
+            a.accentColor = 0xFF8660AD;
+            a.accentColor2 = 0;
+            a.myMessagesAccentColor = 0xFF257CAA;
+            a.myMessagesGradientAccentColor1 = 0xFF4A4EA6;
+            a.myMessagesGradientAccentColor2 = 0;
+            a.myMessagesGradientAccentColor3 = 0;
+            a.myMessagesAnimated = false;
+            a.backgroundOverrideColor = getWallpaperColor(2499660);
+            a.backgroundGradientOverrideColor1 = getWallpaperColor(4286356);
+            a.backgroundGradientOverrideColor2 = getWallpaperColor(1713474);
+            a.backgroundGradientOverrideColor3 = getWallpaperColor(7295121);
+            a.backgroundRotation = 0;
+            a.patternSlug = "p-pXcflrmFIBAAAAvXYQk-mCwZU";
+            a.patternIntensity = -0.58f;
+            a.patternMotion = false;
         }
 
         // Gives the default (home) accent the colors of the diamond chat theme.
