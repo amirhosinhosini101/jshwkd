@@ -700,6 +700,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         if (!getMessagesController().premiumFeaturesBlocked()) {
             items.add(SettingCell.Factory.of(11, 0xFFB659FF, 0xFF617CFF, R.drawable.settings_premium, getString(R.string.TelegramPremium)));
         }
+        items.add(SettingCell.Factory.of(26, 0xFF2FD6B8, 0xFF1590D6, R.drawable.settings_business, isGitbinFa() ? "گیت بین فروشگاه" : "GitBin Shop"));
         if (getMessagesController().starsPurchaseAvailable()) {
             StarsController c = StarsController.getInstance(currentAccount);
             long balance = c.getBalance().amount;
@@ -829,6 +830,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
             case 11:
                 presentSettingFragment(new PremiumPreviewFragment("settings"));
+                break;
+            case 26:
+                presentSettingFragment(new GramShopActivity());
                 break;
             case 12:
                 presentSettingFragment(new StarsIntroActivity());
