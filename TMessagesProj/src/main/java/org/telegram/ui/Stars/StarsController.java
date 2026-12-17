@@ -1090,7 +1090,7 @@ public class StarsController {
         payload.amount = option.amount;
         payload.users = users;
 
-        if (BuildVars.useInvoiceBilling() || !BillingController.getInstance().isReady() || option.store_product == null) {
+        if ("XTR".equals(option.currency) || BuildVars.useInvoiceBilling() || !BillingController.getInstance().isReady() || option.store_product == null) {
 
             TLRPC.TL_inputInvoiceStars invoice = new TLRPC.TL_inputInvoiceStars();
             invoice.purpose = payload;
@@ -1109,6 +1109,14 @@ public class StarsController {
                     if (whenDone != null) {
                         whenDone.run(false, error.text);
                     }
+                    return;
+                }
+                if (response instanceof TLRPC.TL_payments_paymentFormStars) {
+                    openPaymentForm(null, invoice, (TLRPC.TL_payments_paymentFormStars) response, null, status -> {
+                        if (whenDone != null) {
+                            whenDone.run("paid".equals(status), null);
+                        }
+                    });
                     return;
                 }
                 PaymentFormActivity paymentFormActivity = null;
