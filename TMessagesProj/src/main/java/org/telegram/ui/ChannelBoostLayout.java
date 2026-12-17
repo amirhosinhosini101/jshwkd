@@ -57,6 +57,7 @@ import org.telegram.ui.Components.RLottieImageView;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.ScrollSlidingTextTabStrip;
 import org.telegram.ui.Components.blur3.capture.IBlur3Capture;
+import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Stars.StarsController;
 import org.telegram.ui.Stars.StarsIntroActivity;
 
@@ -81,6 +82,7 @@ public class ChannelBoostLayout extends FrameLayout {
     private final static int SHOW_PREPARED_GIVE_AWAY = 11;
     private final static int HEADER_VIEW_TYPE_SMALL = 12;
     private final static int HEADER_VIEW_TYPE_TABS = 13;
+    private final static int WITHDRAW_VIEW_TYPE = 14;
 
     private static final int TAB_BOOSTS = 0;
     private static final int TAB_GIFTS = 1;
@@ -102,6 +104,9 @@ public class ChannelBoostLayout extends FrameLayout {
     private int nextGiftsRemaining;
     private final ArrayList<ItemInternal> items = new ArrayList<>();
     private int selectedTab = TAB_BOOSTS;
+    private long starsWithdrawAvailable = -1;
+    private int starsWithdrawBlockedUntil;
+    private boolean starsWithdrawEnabled;
 
     AdapterWithDiffUtils adapter = new AdapterWithDiffUtils() {
         private int remTotalBoosts = -1;
@@ -175,6 +180,11 @@ public class ChannelBoostLayout extends FrameLayout {
                     frameLayoutWrapper.addView(boostsTabs, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 48));
                     view = frameLayoutWrapper;
                     break;
+                case WITHDRAW_VIEW_TYPE:
+                    TextCell withdrawCell = new TextCell(getContext());
+                    withdrawCell.setColors(Theme.key_windowBackgroundWhiteBlueText4, Theme.key_windowBackgroundWhiteBlueText4);
+                    view = withdrawCell;
+                    break;
                 case SHOW_BOOST_BY_GIFTS:
                     TextCell textCell = new TextCell(getContext());
                     textCell.setTextAndIcon(LocaleController.formatString("BoostingGetBoostsViaGifts", R.string.BoostingGetBoostsViaGifts), R.drawable.msg_gift_premium, false);
@@ -241,6 +251,9 @@ public class ChannelBoostLayout extends FrameLayout {
                 if (holder.getItemViewType() == HEADER_VIEW_TYPE_SMALL) {
                     headerCell.setPadding(AndroidUtilities.dp(3), headerCell.getPaddingTop(), headerCell.getPaddingRight(), headerCell.getPaddingBottom());
                 }
+            } else if (holder.getItemViewType() == WITHDRAW_VIEW_TYPE) {
+                TextCell withdrawCell = (TextCell) holder.itemView;
+                withdrawCell.setTextAndValue(LocaleController.getString(R.string.MonetizationWithdraw), "\u2B50 " + LocaleController.formatNumber(Math.max(0, starsWithdrawAvailable), ','), false);
             } else if (holder.getItemViewType() == OVERVIEW_TYPE) {
                 StatisticActivity.OverviewCell overviewCell = (StatisticActivity.OverviewCell) holder.itemView;
 
@@ -373,7 +386,9 @@ public class ChannelBoostLayout extends FrameLayout {
                     fragment.presentFragment(ProfileActivity.of(cell.getDialogId()));
                 }
             }
-            if (view instanceof TextCell) {
+            if (items.get(position).viewType == WITHDRAW_VIEW_TYPE) {
+                onWithdrawClick();
+            } else if (view instanceof TextCell) {
                 BoostPagerBottomSheet.show(fragment, dialogId, resourcesProvider);
             }
             if (view instanceof GiveawayCell) {
@@ -393,6 +408,37 @@ public class ChannelBoostLayout extends FrameLayout {
         progressLayout.animate().alpha(1f).setDuration(200).setStartDelay(500).start();
 
         StarsController.getInstance(currentAccount).getGiveawayOptions();
+        loadStarsWithdrawInfo();
+    }
+
+    private void loadStarsWithdrawInfo() {
+        if (currentChat == null || !ChatObject.hasAdminRights(currentChat)) return;
+        TLRPC.TL_payments_getStarsRevenueStats req = new TLRPC.TL_payments_getStarsRevenueStats();
+        req.peer = MessagesController.getInstance(currentAccount).getInputPeer(dialogId);
+        req.dark = Theme.isCurrentThemeDark();
+        ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> AndroidUtilities.runOnUIThread(() -> {
+            if (res instanceof TLRPC.TL_payments_starsRevenueStats) {
+                TLRPC.TL_payments_starsRevenueStats stats = (TLRPC.TL_payments_starsRevenueStats) res;
+                starsWithdrawAvailable = stats.status.available_balance.amount;
+                starsWithdrawBlockedUntil = stats.status.next_withdrawal_at;
+                starsWithdrawEnabled = stats.status.withdrawal_enabled;
+                updateRows(false);
+            }
+        }));
+    }
+
+    private void onWithdrawClick() {
+        final int now = ConnectionsManager.getInstance(currentAccount).getCurrentTime();
+        if (starsWithdrawBlockedUntil > now) {
+            BulletinFactory.of(fragment).createSimpleBulletin(R.raw.timer_3, AndroidUtilities.replaceTags(LocaleController.formatString(R.string.BotStarsWithdrawalToast, org.telegram.ui.Stars.BotStarsActivity.untilString(starsWithdrawBlockedUntil - now)))).show();
+            return;
+        }
+        final long min = MessagesController.getInstance(currentAccount).starsRevenueWithdrawalMin;
+        if (starsWithdrawAvailable < min) {
+            BulletinFactory.of(fragment).createSimpleBulletin(R.raw.error, LocaleController.formatPluralString("BotStarsWithdrawMinLimit", (int) min)).show();
+            return;
+        }
+        StarsWithdrawHelper.start(fragment, currentAccount, dialogId, starsWithdrawAvailable, () -> loadStarsWithdrawInfo());
     }
 
     private boolean isChannel() {
@@ -407,6 +453,10 @@ public class ChannelBoostLayout extends FrameLayout {
             items.add(new ItemInternal(HEADER_VIEW_TYPE, LocaleController.getString(R.string.StatisticOverview)));
             items.add(new ItemInternal(OVERVIEW_TYPE, false));
             items.add(new ItemInternal(DIVIDER_VIEW_TYPE, false));
+            if (starsWithdrawEnabled && starsWithdrawAvailable >= 0 && ChatObject.hasAdminRights(currentChat)) {
+                items.add(new ItemInternal(WITHDRAW_VIEW_TYPE, true));
+                items.add(new ItemInternal(DIVIDER_VIEW_TYPE, false));
+            }
 
             if (boostsStatus.prepaid_giveaways.size() > 0) {
                 items.add(new ItemInternal(HEADER_VIEW_TYPE_SMALL, LocaleController.getString(R.string.BoostingPreparedGiveaways)));
