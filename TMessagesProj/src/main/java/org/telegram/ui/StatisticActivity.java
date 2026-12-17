@@ -130,15 +130,8 @@ public class StatisticActivity extends BaseFragment implements NotificationCente
     }
 
     public static BaseFragment create(TLRPC.Chat chat, boolean startFromBoosts) {
-        Bundle args = new Bundle();
-        args.putLong("chat_id", chat.id);
-        args.putBoolean("is_megagroup", chat.megagroup);
-        args.putBoolean("start_from_boosts", startFromBoosts);
-        TLRPC.ChatFull chatInfo = MessagesController.getInstance(UserConfig.selectedAccount).getChatFull(chat.id);
-        if (chatInfo == null || !chatInfo.can_view_stats && !chatInfo.can_view_stars_revenue) {
-            return new BoostsActivity(-chat.id);
-        }
-        return new StatisticActivity(args);
+        // Statistics entry points now open the channel boosts page ("Support the channel")
+        return new BoostsActivity(-chat.id);
     }
 
     private TLRPC.ChatFull chat;
