@@ -1485,7 +1485,5 @@ public abstract class BaseFragment {
     }
 
 
-    protected void dumpCanvas() {
-        AndroidUtilities.dumpCanvas(fragmentView);
-    }
+
 }
