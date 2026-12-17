@@ -9,7 +9,6 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.ui.ActionBar.SimpleTextView;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LayoutHelper;
-import org.telegram.ui.Stars.StarsIntroActivity;
 
 @SuppressLint("ViewConstructor")
 public class DurationCell extends BaseCell {
@@ -38,13 +37,8 @@ public class DurationCell extends BaseCell {
         } else {
             titleTextView.setText(LocaleController.formatPluralString("Months", months));
         }
-        if ("XTR".equals(currency.toString())) {
-            subtitleTextView.setText(StarsIntroActivity.replaceStars("\u2B50 " + LocaleController.formatNumber(count > 0 ? (price / count) : price, ',') + " x " + count));
-            totalTextView.setText(StarsIntroActivity.replaceStars("\u2B50 " + LocaleController.formatNumber(count > 0 ? price : 0, ',')));
-        } else {
-            setSubtitle(BillingController.getInstance().formatCurrency(count > 0 ? (price / count) : price, currency.toString()) + " x " + count);
-            totalTextView.setText(BillingController.getInstance().formatCurrency(count > 0 ? price : 0, currency.toString()));
-        }
+        setSubtitle(BillingController.getInstance().formatCurrency(count > 0 ? (price / count) : price, currency.toString()) + " x " + count);
+        totalTextView.setText(BillingController.getInstance().formatCurrency(count > 0 ? price : 0, currency.toString()));
         setDivider(needDivider);
         radioButton.setChecked(selected, false);
     }
