@@ -34,7 +34,6 @@ import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.bots.BotWebViewSheet;
 import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.PaymentFormActivity;
-import org.telegram.ui.Stars.StarsController;
 
 import java.text.Collator;
 import java.util.ArrayList;
@@ -109,7 +108,7 @@ public class BoostRepository {
 
     public static void payGiftCode(List<TLObject> users, TLRPC.TL_premiumGiftCodeOption option, TLRPC.Chat chat, TLRPC.TL_textWithEntities message, BaseFragment baseFragment, Utilities.Callback<Void> onSuccess, Utilities.Callback<TLRPC.TL_error> onError) {
         invalidateGiftOptionsToCache(UserConfig.selectedAccount);
-        if (!isGoogleBillingAvailable() || isStarsOption(option)) {
+        if (!isGoogleBillingAvailable()) {
             payGiftCodeByInvoice(users, option, chat, message, baseFragment, onSuccess, onError);
         } else {
             payGiftCodeByGoogle(users, option, chat, message, baseFragment, onSuccess, onError);
@@ -164,16 +163,6 @@ public class BoostRepository {
         int requestId = connection.sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (error != null) {
                 onError.run(error);
-                return;
-            }
-            if (response instanceof TLRPC.TL_payments_paymentFormStars) {
-                StarsController.getInstance(UserConfig.selectedAccount).openPaymentForm(null, invoice, (TLRPC.TL_payments_paymentFormStars) response, null, status -> {
-                    if ("paid".equals(status)) {
-                        onSuccess.run(null);
-                    } else {
-                        onError.run(null);
-                    }
-                });
                 return;
             }
             PaymentFormActivity paymentFormActivity = null;
@@ -346,7 +335,7 @@ public class BoostRepository {
                                    TLRPC.Chat chat, int date, boolean onlyNewSubscribers, BaseFragment baseFragment,
                                    boolean winnersVisible, boolean withAdditionPrize, String prizeDesc,
                                    Utilities.Callback<Void> onSuccess, Utilities.Callback<TLRPC.TL_error> onError) {
-        if (!isGoogleBillingAvailable() || isStarsOption(option)) {
+        if (!isGoogleBillingAvailable()) {
             payGiveAwayByInvoice(chats, selectedCountries, option, chat, date, onlyNewSubscribers, baseFragment, winnersVisible, withAdditionPrize, prizeDesc, onSuccess, onError);
         } else {
             payGiveAwayByGoogle(chats, selectedCountries, option, chat, date, onlyNewSubscribers, baseFragment, winnersVisible, withAdditionPrize, prizeDesc, onSuccess, onError);
@@ -404,16 +393,6 @@ public class BoostRepository {
         int requestId = connection.sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (error != null) {
                 onError.run(error);
-                return;
-            }
-            if (response instanceof TLRPC.TL_payments_paymentFormStars) {
-                StarsController.getInstance(UserConfig.selectedAccount).openPaymentForm(null, invoice, (TLRPC.TL_payments_paymentFormStars) response, null, status -> {
-                    if ("paid".equals(status)) {
-                        onSuccess.run(null);
-                    } else {
-                        onError.run(null);
-                    }
-                });
                 return;
             }
             PaymentFormActivity paymentFormActivity = null;
@@ -504,63 +483,6 @@ public class BoostRepository {
                 }
             }));
         });
-    }
-
-    // ===== Stars pricing for Premium giveaway / gifts =====
-    public static final String STARS_CURRENCY = "XTR";
-    // stars per ONE user, by months. Edit here.
-    public static long starsPricePerUser(int months) {
-        switch (months) {
-            case 1: return 100;
-            case 3: return 150;
-            case 6: return 300;
-            case 12: return 600;
-            default: return -1;
-        }
-    }
-
-    public static boolean isStarsOption(TLRPC.TL_premiumGiftCodeOption option) {
-        return option != null && STARS_CURRENCY.equals(option.currency);
-    }
-
-    // Converts server options to Stars pricing (adds a 1-month option if the server has none).
-    public static List<TLRPC.TL_premiumGiftCodeOption> applyStarsPricing(List<TLRPC.TL_premiumGiftCodeOption> list) {
-        final List<TLRPC.TL_premiumGiftCodeOption> out = new ArrayList<>();
-        final HashMap<Integer, TLRPC.TL_premiumGiftCodeOption> oneMonthTemplate = new HashMap<>();
-        for (TLRPC.TL_premiumGiftCodeOption o : list) {
-            if (o.months == 3 && !oneMonthTemplate.containsKey(o.users)) {
-                oneMonthTemplate.put(o.users, o);
-            }
-        }
-        boolean[] hasOne = new boolean[1];
-        for (TLRPC.TL_premiumGiftCodeOption o : list) {
-            if (o.months == 1) hasOne[0] = true;
-        }
-        final List<TLRPC.TL_premiumGiftCodeOption> src = new ArrayList<>(list);
-        if (!hasOne[0]) {
-            for (TLRPC.TL_premiumGiftCodeOption t : oneMonthTemplate.values()) {
-                TLRPC.TL_premiumGiftCodeOption c = new TLRPC.TL_premiumGiftCodeOption();
-                c.flags = t.flags;
-                c.users = t.users;
-                c.months = 1;
-                c.store_product = t.store_product;
-                c.store_quantity = t.store_quantity;
-                c.currency = t.currency;
-                c.amount = t.amount;
-                src.add(c);
-            }
-        }
-        for (TLRPC.TL_premiumGiftCodeOption o : src) {
-            final long per = starsPricePerUser(o.months);
-            if (per < 0) continue; // unsupported duration -> hide
-            o.currency = STARS_CURRENCY;
-            o.amount = per * Math.max(1, o.users);
-            o.store_product = null; // never go through Google Billing
-            o.flags &= ~1;
-            out.add(o);
-        }
-        java.util.Collections.sort(out, (a, b) -> a.users != b.users ? Integer.compare(a.users, b.users) : Integer.compare(a.months, b.months));
-        return out;
     }
 
     public static List<TLRPC.TL_premiumGiftCodeOption> filterGiftOptions(List<TLRPC.TL_premiumGiftCodeOption> list, int selected) {
@@ -747,13 +669,12 @@ public class BoostRepository {
                                 .build());
                     }
                 }
-                if (true) { // Stars pricing: skip Google Billing price lookup
-                    final List<TLRPC.TL_premiumGiftCodeOption> starsResult = applyStarsPricing(result);
+                if (products.isEmpty() || !isGoogleBillingAvailable()) {
                     AndroidUtilities.runOnUIThread(() -> {
                         if (chat == null) {
-                            saveGiftOptionsToCache(currentAccount, starsResult);
+                            saveGiftOptionsToCache(currentAccount, result);
                         }
-                        onDone.run(starsResult);
+                        onDone.run(result);
                     });
                     return;
                 }
