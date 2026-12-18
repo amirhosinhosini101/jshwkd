@@ -718,6 +718,13 @@ public class Browser {
         } else if ("telegram.dog".equals(host)) {
             String path = uri.getPath();
             if (path != null && path.length() > 1) {
+                String proxyLowPath = path.toLowerCase();
+                if (proxyLowPath.startsWith("/proxy") || proxyLowPath.startsWith("/socks")) {
+                    if (forceBrowser != null) {
+                        forceBrowser[0] = true;
+                    }
+                    return false;
+                }
                 if (all) {
                     return true;
                 }
@@ -733,6 +740,13 @@ public class Browser {
         } else if ("telegram.me".equals(host) || "t.me".equals(host) || "gitbin.site".equals(host)) {
             String path = uri.getPath();
             if (path != null && path.length() > 1) {
+                String proxyLowPath = path.toLowerCase();
+                if (proxyLowPath.startsWith("/proxy") || proxyLowPath.startsWith("/socks")) {
+                    if (forceBrowser != null) {
+                        forceBrowser[0] = true;
+                    }
+                    return false;
+                }
                 if (all) {
                     return true;
                 }
