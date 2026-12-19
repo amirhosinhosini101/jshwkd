@@ -324,7 +324,7 @@ public class BoostViaGiftsBottomSheet extends BottomSheetWithRecyclerListView im
                             }
                         } else if (error != null) {
                             dismiss();
-                            BulletinFactory.of(lastFragment).createSimpleBulletin(R.raw.error, LocaleController.formatString(R.string.UnknownErrorCode, error)).show();
+                            BulletinFactory.of(lastFragment).createSimpleBulletin(R.raw.error, "BALANCE_TOO_LOW".equals(error) ? (LocaleController.isRTL ? "\u0645\u0648\u062c\u0648\u062f\u06cc \u0633\u062a\u0627\u0631\u0647 \u06a9\u0627\u0641\u06cc \u0646\u06cc\u0633\u062a" : "Not enough Stars") : LocaleController.formatString(R.string.UnknownErrorCode, error)).show();
                         }
                     }
                 );

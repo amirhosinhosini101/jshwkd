@@ -395,6 +395,22 @@ public class BoostRepository {
                 onError.run(error);
                 return;
             }
+            if (response instanceof TLRPC.TL_payments_paymentFormStars) {
+                // Gitbin: pay straight from the Stars balance, no checkout screen
+                final org.telegram.tgnet.tl.TL_stars.TL_payments_sendStarsForm payReq = new org.telegram.tgnet.tl.TL_stars.TL_payments_sendStarsForm();
+                payReq.form_id = ((TLRPC.TL_payments_paymentFormStars) response).form_id;
+                payReq.invoice = invoice;
+                connection.sendRequest(payReq, (payRes, payErr) -> AndroidUtilities.runOnUIThread(() -> {
+                    if (payRes instanceof TLRPC.TL_payments_paymentResult) {
+                        controller.processUpdates(((TLRPC.TL_payments_paymentResult) payRes).updates, false);
+                        org.telegram.ui.Stars.StarsController.getInstance(UserConfig.selectedAccount).invalidateBalance();
+                        onSuccess.run(null);
+                    } else {
+                        onError.run(payErr);
+                    }
+                }));
+                return;
+            }
             PaymentFormActivity paymentFormActivity = null;
             if (response instanceof TLRPC.PaymentForm) {
                 TLRPC.PaymentForm form = (TLRPC.PaymentForm) response;

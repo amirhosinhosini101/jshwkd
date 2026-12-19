@@ -103,7 +103,7 @@ public class StarGiveawayOptionCell extends FrameLayout {
         } else {
             titleView.setText(LocaleController.formatPluralStringComma("GiveawayStars", (int) option.stars, ' '), false);
             subtitleView.setText(LocaleController.formatPluralStringComma("BoostingStarOptionPerUser", (int) per_user_stars, ','), animated);
-            priceView.setText(BillingController.getInstance().formatCurrency(option.amount, option.currency));
+            priceView.setText(org.telegram.ui.Components.Premium.boosts.StarsPriceFormat.isStars(option.currency) ? "" : BillingController.getInstance().formatCurrency(option.amount, option.currency));
         }
 
         starsCount = 1 + index;

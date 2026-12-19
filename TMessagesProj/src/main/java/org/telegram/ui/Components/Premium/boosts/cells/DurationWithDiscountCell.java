@@ -63,7 +63,7 @@ public class DurationWithDiscountCell extends DurationCell {
             titleTextView.setText(titleBuilder);
         }
         setSubtitle(null);
-        totalTextView.setText(BillingController.getInstance().formatCurrency(usersCount > 0 ? price : 0, currency.toString()));
+        totalTextView.setText(org.telegram.ui.Components.Premium.boosts.StarsPriceFormat.format(usersCount > 0 ? price : 0, currency.toString()));
         setDivider(needDivider);
         checkBox.setChecked(selected, false);
     }

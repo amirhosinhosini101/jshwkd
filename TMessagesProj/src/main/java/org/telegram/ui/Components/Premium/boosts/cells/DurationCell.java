@@ -37,8 +37,8 @@ public class DurationCell extends BaseCell {
         } else {
             titleTextView.setText(LocaleController.formatPluralString("Months", months));
         }
-        setSubtitle(BillingController.getInstance().formatCurrency(count > 0 ? (price / count) : price, currency.toString()) + " x " + count);
-        totalTextView.setText(BillingController.getInstance().formatCurrency(count > 0 ? price : 0, currency.toString()));
+        setSubtitle(org.telegram.ui.Components.Premium.boosts.StarsPriceFormat.format(count > 0 ? (price / count) : price, currency.toString()) + " x " + count);
+        totalTextView.setText(org.telegram.ui.Components.Premium.boosts.StarsPriceFormat.format(count > 0 ? price : 0, currency.toString()));
         setDivider(needDivider);
         radioButton.setChecked(selected, false);
     }

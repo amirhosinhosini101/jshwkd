@@ -1111,6 +1111,29 @@ public class StarsController {
                     }
                     return;
                 }
+                if (response instanceof TLRPC.TL_payments_paymentFormStars) {
+                    // Gitbin: pay straight from the Stars balance, no checkout screen
+                    final TLRPC.TL_payments_paymentFormStars starsForm = (TLRPC.TL_payments_paymentFormStars) response;
+                    final TL_stars.TL_payments_sendStarsForm payReq = new TL_stars.TL_payments_sendStarsForm();
+                    payReq.form_id = starsForm.form_id;
+                    payReq.invoice = invoice;
+                    ConnectionsManager.getInstance(currentAccount).sendRequest(payReq, (payRes, payErr) -> AndroidUtilities.runOnUIThread(() -> {
+                        if (payRes instanceof TLRPC.TL_payments_paymentResult) {
+                            final TLRPC.TL_payments_paymentResult payResult = (TLRPC.TL_payments_paymentResult) payRes;
+                            Utilities.stageQueue.postRunnable(() -> {
+                                MessagesController.getInstance(currentAccount).processUpdates(payResult.updates, false);
+                            });
+                            invalidateBalance();
+                            invalidateTransactions(true);
+                            if (whenDone != null) {
+                                whenDone.run(true, null);
+                            }
+                        } else if (whenDone != null) {
+                            whenDone.run(false, payErr != null ? payErr.text : "UNKNOWN_RESPONSE");
+                        }
+                    }));
+                    return;
+                }
                 PaymentFormActivity paymentFormActivity = null;
                 if (response instanceof TLRPC.PaymentForm) {
                     TLRPC.PaymentForm form = (TLRPC.PaymentForm) response;
