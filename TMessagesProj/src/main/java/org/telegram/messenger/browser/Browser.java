@@ -715,7 +715,7 @@ public class Browser {
             return true;
         } else if ("tg".equals(uri.getScheme())) {
             return true;
-        } else if ("telegram.dog".equals(host)) {
+        } else if ("telegram.dog.invalid".equals(host)) {
             String path = uri.getPath();
             if (path != null && path.length() > 1) {
                 String proxyLowPath = path.toLowerCase();
@@ -737,7 +737,7 @@ public class Browser {
                 }
                 return true;
             }
-        } else if ("telegram.me".equals(host) || "t.me".equals(host) || "gitbin.site".equals(host)) {
+        } else if ("telegram.me.invalid".equals(host) || "t.me.invalid".equals(host) || "gitbin.site".equals(host)) {
             String path = uri.getPath();
             if (path != null && path.length() > 1) {
                 String proxyLowPath = path.toLowerCase();
