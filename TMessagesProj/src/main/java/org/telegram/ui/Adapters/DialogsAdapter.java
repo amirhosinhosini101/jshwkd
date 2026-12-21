@@ -57,6 +57,7 @@ import org.telegram.ui.Cells.DialogCell;
 import org.telegram.ui.Cells.DialogMeUrlCell;
 import org.telegram.ui.Cells.DialogsEmptyCell;
 import org.telegram.ui.Cells.DialogsHintCell;
+import org.telegram.ui.Cells.GitbinAdCell;
 import org.telegram.ui.Cells.DialogsRequestedEmptyCell;
 import org.telegram.ui.Cells.GraySectionCell;
 import org.telegram.ui.Cells.HeaderCell;
@@ -75,6 +76,7 @@ import org.telegram.ui.Components.ListView.AdapterWithDiffUtils;
 import org.telegram.ui.Components.PullForegroundDrawable;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.DialogsActivity;
+import org.telegram.ui.GramAdsController;
 import org.telegram.ui.Stories.DialogStoriesCell;
 import org.telegram.ui.Stories.StoriesController;
 import org.telegram.ui.Stories.StoriesListPlaceProvider;
@@ -110,7 +112,8 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             VIEW_TYPE_GRAY_SECTION = 20,
             VIEW_TYPE_FORWARD_TO_STORIES_CELL = 21,
             VIEW_TYPE_HEADER_3 = 22,
-            VIEW_TYPE_DIALOG_COMMUNITY = 23;
+            VIEW_TYPE_DIALOG_COMMUNITY = 23,
+            VIEW_TYPE_GITBIN_AD = 24;
 
     private Context mContext;
     private ArchiveHintCell archiveHintCell;
@@ -128,6 +131,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
     private ArrayList<Long> selectedDialogs;
     private boolean hasHints;
     private boolean hasChatlistHint;
+    private int adCount;
     private int currentAccount;
     private boolean dialogsListFrozen;
     private boolean isReordering;
@@ -182,6 +186,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
     }
 
     public int fixPosition(int position) {
+        position -= adCount;
         if (hasChatlistHint) {
             position--;
         }
@@ -288,6 +293,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
         private boolean isFolder;
         TL_chatlists.TL_chatlists_chatlistUpdates chatlistUpdates;
         private int emptyType;
+        GramAdsController.Ad ad;
 
         public ItemInternal(TL_chatlists.TL_chatlists_chatlistUpdates updates) {
             super(VIEW_TYPE_FOLDER_UPDATE_HINT, true);
@@ -373,6 +379,19 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             }
         }
 
+        public ItemInternal(int viewType, GramAdsController.Ad ad) {
+            super(viewType, false);
+            this.ad = ad;
+            final long key = -9000000000L - ad.id;
+            int currentId = dialogsStableIds.get(key, -1);
+            if (currentId >= 0) {
+                stableId = currentId;
+            } else {
+                stableId = stableIdPointer++;
+                dialogsStableIds.put(key, stableId);
+            }
+        }
+
         public ItemInternal(int viewTypeMeUrl, TLRPC.RecentMeUrl recentMeUrl) {
             super(viewTypeMeUrl, true);
             this.recentMeUrl = recentMeUrl;
@@ -425,6 +444,9 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                         isForumCell == itemInternal.isForumCell &&
                         pinned == itemInternal.pinned;
             }
+            if (viewType == VIEW_TYPE_GITBIN_AD) {
+                return ad != null && itemInternal.ad != null && ad.signature.equals(itemInternal.ad.signature);
+            }
             if (viewType == VIEW_TYPE_HEADER_2) {
                 return dialog != null && itemInternal.dialog != null && dialog.id == itemInternal.dialog.id && dialog.isFolder == itemInternal.dialog.isFolder;
             }
@@ -445,7 +467,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
 
         @Override
         public int hashCode() {
-            return Objects.hash(dialog, chat, recentMeUrl, contact, title);
+            return Objects.hash(dialog, chat, recentMeUrl, contact, title, ad == null ? 0L : ad.id);
         }
     }
 
@@ -639,7 +661,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
         return viewType != VIEW_TYPE_FLICKER && viewType != VIEW_TYPE_EMPTY && viewType != VIEW_TYPE_DIVIDER &&
                 viewType != VIEW_TYPE_SHADOW && viewType != VIEW_TYPE_HEADER &&
                 viewType != VIEW_TYPE_LAST_EMPTY && viewType != VIEW_TYPE_NEW_CHAT_HINT && viewType != VIEW_TYPE_CONTACTS_FLICKER &&
-                viewType != VIEW_TYPE_REQUIREMENTS && viewType != VIEW_TYPE_REQUIRED_EMPTY && viewType != VIEW_TYPE_STORIES && viewType != VIEW_TYPE_ARCHIVE_FULLSCREEN && viewType != VIEW_TYPE_GRAY_SECTION;
+                viewType != VIEW_TYPE_REQUIREMENTS && viewType != VIEW_TYPE_REQUIRED_EMPTY && viewType != VIEW_TYPE_STORIES && viewType != VIEW_TYPE_ARCHIVE_FULLSCREEN && viewType != VIEW_TYPE_GRAY_SECTION && viewType != VIEW_TYPE_GITBIN_AD;
     }
 
     @Override
@@ -762,6 +784,9 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                 cell.setHeight(32);
                 view = cell;
                 view.setClickable(false);
+                break;
+            case VIEW_TYPE_GITBIN_AD:
+                view = new GitbinAdCell(mContext);
                 break;
             case VIEW_TYPE_GRAY_SECTION:
                 view = new GraySectionCell(mContext);
@@ -893,6 +918,10 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
     @Override
     public void onBindViewHolder(RecyclerView.ViewHolder holder, int i) {
         switch (holder.getItemViewType()) {
+            case VIEW_TYPE_GITBIN_AD: {
+                ((GitbinAdCell) holder.itemView).setAd(itemInternals.get(i).ad);
+                break;
+            }
             case VIEW_TYPE_FORWARD_TO_STORIES_CELL: {
                 TLRPC.Dialog nextDialog = (TLRPC.Dialog) getItem(i + 1);
 
@@ -1509,6 +1538,8 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                         }
                     } else  if (itemInternals.get(i).viewType == VIEW_TYPE_FLICKER) {
                         dialogsHeight += cellHeight;
+                    } else if (itemInternals.get(i).viewType == VIEW_TYPE_GITBIN_AD) {
+                        dialogsHeight += cellHeight;
                     }
                 }
                 dialogsHeight += size - 1;
@@ -1560,6 +1591,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
 
 
     private void updateItemListForCommunity() {
+        adCount = 0;
         itemInternals.clear();
         updateHasHints();
 
@@ -1605,6 +1637,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
     }
 
     private void updateItemList() {
+        adCount = 0;
         if (communityId != 0) {
             updateItemListForCommunity();
             return;
@@ -1696,6 +1729,19 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                     hasChatlistHint = true;
                     itemInternals.add(new ItemInternal(updates));
                 }
+            }
+        }
+
+        // pinned Gitbin ads at the very top of the main "All chats" list
+        if (folderId == 0 && dialogsType == DialogsActivity.DIALOGS_TYPE_DEFAULT && !isOnlySelect && requestPeerType == null
+                && !collapsedView && !isTransitionSupport && (filter == null || filter.isDefault())) {
+            try {
+                ArrayList<GramAdsController.Ad> ads = GramAdsController.getInstance(currentAccount).getAds();
+                for (int a = 0; a < ads.size(); a++) {
+                    itemInternals.add(new ItemInternal(VIEW_TYPE_GITBIN_AD, ads.get(a)));
+                    adCount++;
+                }
+            } catch (Throwable ignore) {
             }
         }
 
