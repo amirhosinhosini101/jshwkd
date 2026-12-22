@@ -21,11 +21,12 @@ import android.widget.TextView;
 import org.json.JSONObject;
 import org.telegram.messenger.AccountInstance;
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ChatObject;
+import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MyketBillingController;
 import org.telegram.messenger.R;
-import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
@@ -38,25 +39,17 @@ import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.EditTextBoldCursor;
 import org.telegram.ui.Components.LayoutHelper;
 
-import java.util.regex.Pattern;
+import java.util.ArrayList;
 
-/**
- * Gitbin: buy a pinned ad for a channel. The channel is resolved from its username (avatar + title
- * are shown in a live preview of the pinned message), the user picks a duration and pays through Myket.
- * After a successful payment the server stores the order (see MyketBillingController.buyAd).
- */
-public class GitbinAdsActivity extends BaseFragment {
+/** Gitbin: buy a pinned ad. First pick one of your channels, then fill in the ad and pay through Myket. */
+public class GitbinAdsActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
 
     private static final int MAX_NAME = 64;
     private static final int MAX_DESC = 120;
-    private static final Pattern USERNAME = Pattern.compile("^[A-Za-z][A-Za-z0-9_]{3,31}$");
-
     private final boolean fa = isFaLocale();
 
-    private EditTextBoldCursor usernameField;
     private EditTextBoldCursor nameField;
     private EditTextBoldCursor descField;
-    private TextView statusView;
     private TextView descCounter;
     private TextView payButton;
 
@@ -64,19 +57,35 @@ public class GitbinAdsActivity extends BaseFragment {
     private BackupImageView previewAvatar;
     private TextView previewTitle;
     private TextView previewSubtitle;
-    private TextView previewPinText;
 
     private PlanRow[] planRows;
     private int selectedPlan = 0;
 
-    private TLRPC.Chat resolvedChat;
-    private String resolvedUsername;
-    private String lastQuery;
-    private int resolveReqId;
-    private Runnable resolveRunnable;
-    private boolean nameEditedByUser;
-    private boolean settingNameProgrammatically;
+    private final TLRPC.Chat selectedChat; // null = channel list screen
+    private LinearLayout channelList;
+
     private boolean paying;
+
+    public GitbinAdsActivity() {
+        this(null);
+    }
+
+    private GitbinAdsActivity(TLRPC.Chat chat) {
+        selectedChat = chat;
+    }
+
+    @Override
+    public boolean onFragmentCreate() {
+        getNotificationCenter().addObserver(this, NotificationCenter.dialogsNeedReload);
+        return super.onFragmentCreate();
+    }
+
+    @Override
+    public void didReceivedNotification(int id, int account, Object... args) {
+        if (id == NotificationCenter.dialogsNeedReload) {
+            fillChannels();
+        }
+    }
 
     // ------------------------------------------------------------------ helpers
 
@@ -164,7 +173,7 @@ public class GitbinAdsActivity extends BaseFragment {
     public View createView(Context context) {
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setAllowOverlayTitle(true);
-        actionBar.setTitle(t("تبلیغات", "Ads"));
+        actionBar.setTitle(t("خرید تبلیغات", "Buy Ads"));
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
@@ -174,6 +183,9 @@ public class GitbinAdsActivity extends BaseFragment {
             }
         });
 
+        if (selectedChat == null) {
+            return createChannelList(context);
+        }
         final int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
 
         FrameLayout root = new FrameLayout(context);
@@ -190,7 +202,7 @@ public class GitbinAdsActivity extends BaseFragment {
 
         // ---- live preview of the pinned ad
         FrameLayout card = new FrameLayout(context);
-        card.setMinimumHeight(dp(156));
+        card.setMinimumHeight(dp(92));
         card.setBackground(Theme.createRoundRectDrawable(dp(12), Theme.getColor(Theme.key_windowBackgroundWhite)));
         content.addView(card, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 16, 16, 16, 0));
 
@@ -213,30 +225,6 @@ public class GitbinAdsActivity extends BaseFragment {
         previewSubtitle.setEllipsize(TextUtils.TruncateAt.END);
         card.addView(previewSubtitle, fp(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, false, false, 70, 60, 16, 0));
 
-        View divider = new View(context);
-        divider.setBackgroundColor(Theme.getColor(Theme.key_divider));
-        card.addView(divider, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 1, Gravity.TOP, 0, 90, 0, 0));
-
-        View bar = new View(context);
-        bar.setBackground(Theme.createRoundRectDrawable(dp(1), accent));
-        card.addView(bar, fp(2, 38, false, false, 16, 102, 0, 0));
-
-        TextView pinTitle = makeText(context, 13, Theme.key_featuredStickers_addButton, true);
-        pinTitle.setText(t("پیام سنجاق‌شده", "Pinned message"));
-        card.addView(pinTitle, fp(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, false, false, 28, 100, 16, 0));
-
-        previewPinText = makeText(context, 14, Theme.key_windowBackgroundWhiteBlackText, false);
-        previewPinText.setSingleLine(true);
-        previewPinText.setEllipsize(TextUtils.TruncateAt.END);
-        card.addView(previewPinText, fp(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, false, false, 28, 120, 76, 0));
-
-        TextView badge = makeText(context, 11, Theme.key_windowBackgroundWhiteGrayText8, true);
-        badge.setText(t("تبلیغ", "Ad"));
-        badge.setGravity(Gravity.CENTER);
-        badge.setPadding(dp(8), dp(2), dp(8), dp(2));
-        badge.setBackground(Theme.createRoundRectDrawable(dp(6), Theme.getColor(Theme.key_windowBackgroundGray)));
-        card.addView(badge, fp(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, true, false, 16, 112, 0, 0));
-
         // ---- ad details
         LinearLayout details = makeBox(context);
         content.addView(details, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 16, 12, 16, 0));
@@ -245,31 +233,14 @@ public class GitbinAdsActivity extends BaseFragment {
         detailsHeader.setText(t("اطلاعات تبلیغ", "Ad details"));
         details.addView(detailsHeader, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
-        usernameField = makeField(context, t("یوزرنیم کانال (بدون @)", "Channel username (without @)"), 33, false);
-        usernameField.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS | InputType.TYPE_TEXT_VARIATION_URI);
-        usernameField.addTextChangedListener(new SimpleWatcher() {
-            @Override
-            public void afterTextChanged(Editable s) {
-                onUsernameChanged(s.toString());
-            }
-        });
-        details.addView(usernameField, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 24, 4, 24, 0));
-
-        statusView = makeText(context, 13, Theme.key_windowBackgroundWhiteGrayText8, false);
-        statusView.setVisibility(View.GONE);
-        details.addView(statusView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 24, 6, 24, 0));
-
         nameField = makeField(context, t("اسم کانال", "Channel name"), MAX_NAME, false);
         nameField.addTextChangedListener(new SimpleWatcher() {
             @Override
             public void afterTextChanged(Editable s) {
-                if (!settingNameProgrammatically) {
-                    nameEditedByUser = s.length() > 0;
-                }
                 updatePreview();
             }
         });
-        details.addView(nameField, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 24, 14, 24, 0));
+        details.addView(nameField, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 24, 4, 24, 0));
 
         FrameLayout descContainer = new FrameLayout(context);
         descField = makeField(context, t("توضیحات تبلیغ", "Ad description"), MAX_DESC, true);
@@ -305,7 +276,7 @@ public class GitbinAdsActivity extends BaseFragment {
         plansBox.addView(new View(context), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
 
         TextInfoPrivacyCell info = new TextInfoPrivacyCell(context);
-        info.setText(t("بعد از پرداخت، تبلیغ شما ثبت می‌شود و پس از بررسی برای مدت انتخاب‌شده در کانال شما سنجاق خواهد شد.",
+        info.setText(t("بعد از پرداخت، تبلیغ شما ثبت می‌شود و پس از بررسی برای مدت انتخاب‌شده سنجاق خواهد شد.",
                 "After payment your ad is registered and will be pinned for the selected duration after review."));
         content.addView(info, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 6, 0, 8));
 
@@ -341,115 +312,82 @@ public class GitbinAdsActivity extends BaseFragment {
         if (previewTitle == null) {
             return;
         }
-        String name = nameField != null ? nameField.getText().toString().trim() : "";
-        if (TextUtils.isEmpty(name) && resolvedChat != null) {
-            name = resolvedChat.title;
-        }
+        final String name = nameField != null ? nameField.getText().toString().trim() : "";
+        final String desc = descField != null ? descField.getText().toString().replace("\n", " ").trim() : "";
         previewTitle.setText(TextUtils.isEmpty(name) ? t("اسم کانال", "Channel name") : name);
-
-        if (resolvedChat != null && resolvedUsername != null) {
-            previewSubtitle.setText("@" + resolvedUsername);
-            previewAvatarDrawable.setInfo(currentAccount, resolvedChat);
-            previewAvatar.setForUserOrChat(resolvedChat, previewAvatarDrawable);
-        } else {
-            previewSubtitle.setText(t("یوزرنیم کانال را وارد کنید", "Enter the channel username"));
-            previewAvatar.setImageDrawable(Theme.createCircleDrawable(dp(44), Theme.getColor(Theme.key_windowBackgroundGray)));
-        }
-
-        String desc = descField != null ? descField.getText().toString().replace("\n", " ").trim() : "";
-        previewPinText.setText(TextUtils.isEmpty(desc) ? t("متن تبلیغ شما اینجا نمایش داده می‌شود", "Your ad text appears here") : desc);
+        previewSubtitle.setText(TextUtils.isEmpty(desc) ? t("توضیحات", "Description") : desc);
+        previewAvatarDrawable.setInfo(currentAccount, selectedChat);
+        previewAvatar.setForUserOrChat(selectedChat, previewAvatarDrawable);
     }
 
-    private void setStatus(String text, int colorKey) {
-        if (statusView == null) {
-            return;
-        }
-        if (TextUtils.isEmpty(text)) {
-            statusView.setVisibility(View.GONE);
-            return;
-        }
-        statusView.setVisibility(View.VISIBLE);
-        statusView.setText(text);
-        statusView.setTextColor(Theme.getColor(colorKey));
+    // ------------------------------------------------------------------ channel list
+
+    private View createChannelList(Context context) {
+        FrameLayout root = new FrameLayout(context);
+        root.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        fragmentView = root;
+
+        ScrollView scroll = new ScrollView(context);
+        root.addView(scroll, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+
+        channelList = makeBox(context);
+        FrameLayout holder = new FrameLayout(context);
+        holder.addView(channelList, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 16, 16, 16, 16));
+        scroll.addView(holder);
+
+        fillChannels();
+        return fragmentView;
     }
 
-    // ------------------------------------------------------------------ channel lookup
-
-    private void onUsernameChanged(String raw) {
-        String u = raw == null ? "" : raw.trim();
-        final int slash = u.lastIndexOf('/');
-        if (slash >= 0) {
-            u = u.substring(slash + 1);
-        }
-        if (u.startsWith("@")) {
-            u = u.substring(1);
-        }
-        if (resolveRunnable != null) {
-            AndroidUtilities.cancelRunOnUIThread(resolveRunnable);
-            resolveRunnable = null;
-        }
-        if (resolveReqId != 0) {
-            ConnectionsManager.getInstance(currentAccount).cancelRequest(resolveReqId, true);
-            resolveReqId = 0;
-        }
-        resolvedChat = null;
-        resolvedUsername = null;
-        lastQuery = u;
-        updatePreview();
-
-        if (u.isEmpty()) {
-            setStatus(null, 0);
+    private void fillChannels() {
+        if (channelList == null) {
             return;
         }
-        if (!USERNAME.matcher(u).matches()) {
-            setStatus(t("یوزرنیم معتبر نیست", "Invalid username"), Theme.key_text_RedRegular);
-            return;
-        }
-        setStatus(t("در حال جستجوی کانال...", "Looking for the channel..."), Theme.key_windowBackgroundWhiteGrayText8);
-        final String query = u;
-        resolveRunnable = () -> resolveChannel(query);
-        AndroidUtilities.runOnUIThread(resolveRunnable, 600);
-    }
+        final Context context = channelList.getContext();
+        channelList.removeAllViews();
 
-    private void resolveChannel(final String username) {
-        final TLRPC.TL_contacts_resolveUsername req = new TLRPC.TL_contacts_resolveUsername();
-        req.username = username;
-        resolveReqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-            if (!username.equals(lastQuery)) {
-                return;
+        HeaderCell header = new HeaderCell(context);
+        header.setText(t("کانال خود را انتخاب کنید", "Choose your channel"));
+        channelList.addView(header, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
+        final ArrayList<TLRPC.Dialog> dialogs = getMessagesController().getAllDialogs();
+        int count = 0;
+        for (int i = 0; i < dialogs.size(); ++i) {
+            final long id = dialogs.get(i).id;
+            if (id >= 0) {
+                continue;
             }
-            resolveReqId = 0;
-            TLRPC.Chat chat = null;
-            if (error == null && response instanceof TLRPC.TL_contacts_resolvedPeer) {
-                final TLRPC.TL_contacts_resolvedPeer res = (TLRPC.TL_contacts_resolvedPeer) response;
-                getMessagesController().putUsers(res.users, false);
-                getMessagesController().putChats(res.chats, false);
-                if (res.peer instanceof TLRPC.TL_peerChannel) {
-                    for (int i = 0; i < res.chats.size(); ++i) {
-                        TLRPC.Chat c = res.chats.get(i);
-                        if (c != null && c.id == res.peer.channel_id) {
-                            chat = c;
-                            break;
-                        }
-                    }
-                }
+            final TLRPC.Chat chat = getMessagesController().getChat(-id);
+            if (chat == null || chat.left || !ChatObject.isChannelAndNotMegaGroup(chat) || !(chat.creator || chat.admin_rights != null)) {
+                continue;
             }
-            if (chat == null || !chat.broadcast) {
-                setStatus(t("کانالی با این یوزرنیم پیدا نشد", "No channel found with this username"), Theme.key_text_RedRegular);
-                updatePreview();
-                return;
-            }
-            resolvedChat = chat;
-            resolvedUsername = username;
-            setStatus(t("کانال پیدا شد: ", "Channel found: ") + chat.title, Theme.key_windowBackgroundWhiteGreenText);
-            if (!nameEditedByUser && nameField != null) {
-                settingNameProgrammatically = true;
-                nameField.setText(chat.title);
-                nameField.setSelection(nameField.length());
-                settingNameProgrammatically = false;
-            }
-            updatePreview();
-        }), ConnectionsManager.RequestFlagFailOnServerErrors);
+            count++;
+
+            FrameLayout row = new FrameLayout(context);
+            row.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), 2));
+
+            AvatarDrawable drawable = new AvatarDrawable();
+            drawable.setInfo(currentAccount, chat);
+            BackupImageView avatar = new BackupImageView(context);
+            avatar.setRoundRadius(dp(22));
+            avatar.setForUserOrChat(chat, drawable);
+            row.addView(avatar, fp(44, 44, false, true, 16, 0, 0, 0));
+
+            TextView title = makeText(context, 16, Theme.key_windowBackgroundWhiteBlackText, true);
+            title.setSingleLine(true);
+            title.setEllipsize(TextUtils.TruncateAt.END);
+            title.setText(chat.title);
+            row.addView(title, fp(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, false, true, 72, 0, 16, 0));
+
+            row.setOnClickListener(v -> presentFragment(new GitbinAdsActivity(chat)));
+            channelList.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 60));
+        }
+
+        if (count == 0) {
+            TextView empty = makeText(context, 15, Theme.key_windowBackgroundWhiteGrayText8, false);
+            empty.setText(t("کانالی که مدیر آن باشید پیدا نشد.", "You don't manage any channels."));
+            channelList.addView(empty, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 22, 8, 22, 16));
+        }
     }
 
     // ------------------------------------------------------------------ payment
@@ -473,10 +411,6 @@ public class GitbinAdsActivity extends BaseFragment {
         if (paying || getParentActivity() == null) {
             return;
         }
-        if (resolvedChat == null || resolvedUsername == null) {
-            showMessage(t("کانال مشخص نیست", "Channel missing"), t("ابتدا یوزرنیم یک کانال معتبر را وارد کنید.", "Enter a valid channel username first."), null);
-            return;
-        }
         final String name = nameField.getText().toString().trim();
         final String desc = descField.getText().toString().replace("\n", " ").trim();
         if (name.isEmpty()) {
@@ -490,8 +424,9 @@ public class GitbinAdsActivity extends BaseFragment {
         final MyketBillingController.AdPlan plan = MyketBillingController.AD_PLANS[selectedPlan];
         final JSONObject meta = new JSONObject();
         try {
-            meta.put("username", resolvedUsername);
-            meta.put("channel_id", resolvedChat.id);
+            final String username = ChatObject.getPublicUsername(selectedChat);
+            meta.put("username", username == null ? "" : username);
+            meta.put("channel_id", selectedChat.id);
             meta.put("name", name);
             meta.put("description", desc);
             meta.put("hours", plan.hours);
@@ -511,8 +446,8 @@ public class GitbinAdsActivity extends BaseFragment {
             }
             if (success) {
                 showMessage(t("تبلیغ ثبت شد", "Ad registered"),
-                        t("پرداخت با موفقیت انجام شد و تبلیغ شما ثبت شد. پس از بررسی در کانال شما سنجاق می‌شود.",
-                                "Payment succeeded and your ad is registered. It will be pinned in your channel after review."),
+                        t("پرداخت با موفقیت انجام شد و تبلیغ شما ثبت شد. پس از بررسی سنجاق می‌شود.",
+                                "Payment succeeded and your ad is registered. It will be pinned after review."),
                         this::finishFragment);
             } else if (error != null) {
                 String text;
@@ -529,14 +464,7 @@ public class GitbinAdsActivity extends BaseFragment {
     @Override
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
-        if (resolveRunnable != null) {
-            AndroidUtilities.cancelRunOnUIThread(resolveRunnable);
-            resolveRunnable = null;
-        }
-        if (resolveReqId != 0) {
-            ConnectionsManager.getInstance(currentAccount).cancelRequest(resolveReqId, true);
-            resolveReqId = 0;
-        }
+        getNotificationCenter().removeObserver(this, NotificationCenter.dialogsNeedReload);
     }
 
     // ------------------------------------------------------------------ small views

@@ -728,7 +728,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         if (!getMessagesController().premiumFeaturesBlocked()) {
             items.add(SettingCell.Factory.of(15, 0xFFF45255, 0xFFDF3955, R.drawable.settings_business, getString(R.string.TelegramBusiness)));
         }
-        items.add(SettingCell.Factory.of(30, 0xFF8BD13F, 0xFF4FB02F, R.drawable.settings_ads, isGitbinFa() ? "\u062a\u0628\u0644\u06cc\u063a\u0627\u062a" : "Ads"));
+        items.add(SettingCell.Factory.of(30, 0xFF8BD13F, 0xFF4FB02F, R.drawable.msg_channel, isGitbinFa() ? "\u062e\u0631\u06cc\u062f \u062a\u0628\u0644\u06cc\u063a\u0627\u062a" : "Buy Ads"));
         if (!getMessagesController().premiumPurchaseBlocked()) {
             items.add(SettingCell.Factory.of(16, 0xFFF38B31, 0xFFE26314, R.drawable.settings_gift, getString(R.string.SendAGift)));
         }
