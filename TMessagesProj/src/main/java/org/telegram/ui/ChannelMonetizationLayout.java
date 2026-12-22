@@ -406,13 +406,8 @@ public class ChannelMonetizationLayout extends SizeNotifierFrameLayout implement
                 return;
             }
 
-            TwoStepVerificationActivity passwordFragment = new TwoStepVerificationActivity();
-            passwordFragment.setDelegate(1, password -> initWithdraw(true, password, passwordFragment));
             starsBalanceButton.setLoading(true);
-            passwordFragment.preload(() -> {
-                starsBalanceButton.setLoading(false);
-                fragment.presentFragment(passwordFragment);;
-            });
+            initWithdraw(true, null, null);
         });
 
         starsAdsButton = new ButtonWithCounterView(context, resourcesProvider).setRound();
@@ -435,7 +430,7 @@ public class ChannelMonetizationLayout extends SizeNotifierFrameLayout implement
         });
 
         starsBalanceButtonsLayout.addView(starsBalanceButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 1, Gravity.FILL));
-        if (ChatObject.isChannelAndNotMegaGroup(chat)) {
+        if (false && ChatObject.isChannelAndNotMegaGroup(chat)) {
             starsBalanceButtonsLayout.addView(new Space(context), LayoutHelper.createLinear(8, 48, 0, Gravity.FILL));
             starsBalanceButtonsLayout.addView(starsAdsButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 1, Gravity.FILL));
         }
@@ -443,13 +438,7 @@ public class ChannelMonetizationLayout extends SizeNotifierFrameLayout implement
 
         starsBalanceEditText.setOnEditorActionListener((textView, i, keyEvent) -> {
             if (i == EditorInfo.IME_ACTION_NEXT) {
-                TwoStepVerificationActivity passwordFragment = new TwoStepVerificationActivity();
-                passwordFragment.setDelegate(1, password -> initWithdraw(true, password, passwordFragment));
-                starsBalanceButton.setLoading(true);
-                passwordFragment.preload(() -> {
-                    starsBalanceButton.setLoading(false);
-                    fragment.presentFragment(passwordFragment);;
-                });
+                starsBalanceButton.performClick();
                 return true;
             }
             return false;
@@ -544,6 +533,7 @@ public class ChannelMonetizationLayout extends SizeNotifierFrameLayout implement
             r = req;
         }
         ConnectionsManager.getInstance(currentAccount).sendRequest(r, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            starsBalanceButton.setLoading(false);
             if (error != null) {
                 if ("PASSWORD_MISSING".equals(error.text) || error.text.startsWith("PASSWORD_TOO_FRESH_") || error.text.startsWith("SESSION_TOO_FRESH_")) {
                     if (passwordFragment != null) {
@@ -644,8 +634,10 @@ public class ChannelMonetizationLayout extends SizeNotifierFrameLayout implement
                     BulletinFactory.showError(error);
                 }
             } else {
-                passwordFragment.needHideProgress();
-                passwordFragment.finishFragment();
+                if (passwordFragment != null) {
+                    passwordFragment.needHideProgress();
+                    passwordFragment.finishFragment();
+                }
                 if (response instanceof TLRPC.TL_payments_starsRevenueWithdrawalUrl) {
                     Browser.openUrl(getContext(), ((TLRPC.TL_payments_starsRevenueWithdrawalUrl) response).url);
                     if (stars) {
@@ -687,7 +679,8 @@ public class ChannelMonetizationLayout extends SizeNotifierFrameLayout implement
         }
         starsBalance = amount;
         starsBalanceTitle.setText(ssb);
-        starsBalanceSubtitle.setText("≈" + BillingController.getInstance().formatCurrency((long) (stars_rate * amount.amount * 100.0), "USD"));
+        starsBalanceSubtitle.setText("");
+        starsBalanceSubtitle.setVisibility(View.GONE);
         starsBalanceEditTextContainer.setVisibility(amount.amount > 0 ? VISIBLE : GONE);
         if (starsBalanceEditTextAll) {
             starsBalanceEditTextIgnore = true;
@@ -916,7 +909,7 @@ public class ChannelMonetizationLayout extends SizeNotifierFrameLayout implement
         if (chatFull != null) {
             stats_dc = chatFull.stats_dc;
         }
-        if (tonRevenueAvailable) {
+        if (false && tonRevenueAvailable) {
             items.add(UItem.asCenterShadow(titleInfo));
             if (impressionsChart != null && !impressionsChart.isEmpty) {
                 items.add(UItem.asChart(StatisticActivity.VIEW_TYPE_BAR_LINEAR, stats_dc, impressionsChart));
@@ -927,11 +920,11 @@ public class ChannelMonetizationLayout extends SizeNotifierFrameLayout implement
                 items.add(UItem.asShadow(-2, null));
             }
         }
-        if (starsRevenueAvailable && starsRevenueChart != null && !starsRevenueChart.isEmpty) {
+        if (false && starsRevenueAvailable && starsRevenueChart != null && !starsRevenueChart.isEmpty) {
             items.add(UItem.asChart(StatisticActivity.VIEW_TYPE_STACKBAR, stats_dc, starsRevenueChart));
             items.add(UItem.asShadow(-3, null));
         }
-        if (proceedsAvailable) {
+        if (false && proceedsAvailable) {
             items.add(UItem.asBlackHeader(getString(R.string.MonetizationOverview)));
             items.add(UItem.asProceedOverview(availableValue));
             items.add(UItem.asProceedOverview(lastWithdrawalValue));
@@ -939,7 +932,7 @@ public class ChannelMonetizationLayout extends SizeNotifierFrameLayout implement
             items.add(UItem.asShadow(-4, proceedsInfo));
         }
         if (chat != null && chat.creator) {
-            if (tonRevenueAvailable) {
+            if (false && tonRevenueAvailable) {
                 items.add(UItem.asBlackHeader(getString(R.string.MonetizationBalance)));
                 items.add(UItem.asCustom(balanceLayout));
                 items.add(UItem.asShadow(-5, balanceInfo));
