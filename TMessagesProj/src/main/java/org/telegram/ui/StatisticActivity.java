@@ -673,6 +673,7 @@ public class StatisticActivity extends BaseFragment implements NotificationCente
             @Override
             public int getItemCount() {
                 if (onlyBoostsStat) return 1;
+                if (hasMonetization) return 1;
                 return (
                     (hasStats ? 1 : 0) +
                     (isBoostSupported ? 1 : 0) +
@@ -684,6 +685,9 @@ public class StatisticActivity extends BaseFragment implements NotificationCente
             public View createView(int viewType) {
                 if (onlyBoostsStat) {
                     return boostLayout;
+                }
+                if (hasMonetization) {
+                    return monetizationLayout;
                 }
                 if (hasStats) {
                     if (viewType == 0) return statisticLayout;
@@ -710,7 +714,7 @@ public class StatisticActivity extends BaseFragment implements NotificationCente
 
             }
         });
-        showTabs = isBoostSupported && !onlyBoostsStat;
+        showTabs = false;
         if (showTabs && startFromBoosts) {
             viewPagerFixed.setPosition(hasStats ? 1 : 0);
         } else if (showTabs && startFromMonetization) {
