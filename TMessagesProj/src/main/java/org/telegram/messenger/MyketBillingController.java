@@ -97,6 +97,36 @@ public class MyketBillingController {
             new PremiumPlan("premium_12m", 12, 275000, 300000),
     };
 
+    /** One pinned-ad plan sold through Myket (consumable product, the server records the order). */
+    public static class AdPlan {
+        public final String sku;
+        public final int hours;
+        public final long priceToman;
+
+        AdPlan(String sku, int hours, long priceToman) {
+            this.sku = sku;
+            this.hours = hours;
+            this.priceToman = priceToman;
+        }
+
+        public String title() {
+            if (isFa()) {
+                return faDigits(String.valueOf(hours)) + " \u0633\u0627\u0639\u062a\u0647";
+            }
+            return hours + (hours == 1 ? " hour" : " hours");
+        }
+
+        public String priceText() {
+            return money(priceToman);
+        }
+    }
+
+    public static final AdPlan[] AD_PLANS = {
+            new AdPlan("tg_ad_pin_1h", 1, 50000),
+            new AdPlan("tg_ad_pin_4h", 4, 200000),
+            new AdPlan("tg_ad_pin_24h", 24, 800000),
+    };
+
     private static MyketBillingController instance;
 
     public static MyketBillingController getInstance() {
@@ -169,7 +199,48 @@ public class MyketBillingController {
         ArrayList<String> list = new ArrayList<>();
         for (long s : STARS) list.add(skuForStars(s));
         for (PremiumPlan p : PREMIUM_PLANS) list.add(p.sku);
+        for (AdPlan p : AD_PLANS) list.add(p.sku);
         return list;
+    }
+
+    private static final String AD_PREFS = "gitbin_ad_meta";
+
+    private static AdPlan adPlanForSku(String sku) {
+        for (AdPlan p : AD_PLANS) {
+            if (p.sku.equals(sku)) return p;
+        }
+        return null;
+    }
+
+    private static void saveAdMeta(String payload, JSONObject meta) {
+        try {
+            ApplicationLoader.applicationContext.getSharedPreferences(AD_PREFS, android.content.Context.MODE_PRIVATE)
+                    .edit().putString(payload, meta.toString()).apply();
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+    }
+
+    private static JSONObject loadAdMeta(String payload) {
+        if (payload == null) return null;
+        try {
+            final String s = ApplicationLoader.applicationContext.getSharedPreferences(AD_PREFS, android.content.Context.MODE_PRIVATE)
+                    .getString(payload, null);
+            return s == null ? null : new JSONObject(s);
+        } catch (Exception e) {
+            FileLog.e(e);
+            return null;
+        }
+    }
+
+    private static void clearAdMeta(String payload) {
+        if (payload == null) return;
+        try {
+            ApplicationLoader.applicationContext.getSharedPreferences(AD_PREFS, android.content.Context.MODE_PRIVATE)
+                    .edit().remove(payload).apply();
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
     }
 
     // ---------- setup ----------
@@ -224,7 +295,7 @@ public class MyketBillingController {
             whenDone.run(false, "UNKNOWN_PACKAGE");
             return;
         }
-        buySku(activity, acc, skuForStars(stars), whenDone);
+        buySku(activity, acc, skuForStars(stars), null, whenDone);
     }
 
     /** Buy a Premium plan. whenDone is always called on the UI thread; (false, null) = user cancelled. */
@@ -233,10 +304,19 @@ public class MyketBillingController {
             whenDone.run(false, "UNKNOWN_PACKAGE");
             return;
         }
-        buySku(activity, acc, plan.sku, whenDone);
+        buySku(activity, acc, plan.sku, null, whenDone);
     }
 
-    private void buySku(Activity activity, AccountInstance acc, String sku, Utilities.Callback2<Boolean, String> whenDone) {
+    /** Buy a pinned-ad plan. meta = username/name/description/hours of the ad. (false, null) = user cancelled. */
+    public void buyAd(Activity activity, AccountInstance acc, AdPlan plan, JSONObject meta, Utilities.Callback2<Boolean, String> whenDone) {
+        if (plan == null || adPlanForSku(plan.sku) == null || meta == null) {
+            whenDone.run(false, "UNKNOWN_PACKAGE");
+            return;
+        }
+        buySku(activity, acc, plan.sku, meta, whenDone);
+    }
+
+    private void buySku(Activity activity, AccountInstance acc, String sku, JSONObject adMeta, Utilities.Callback2<Boolean, String> whenDone) {
         if (!acc.getUserConfig().isClientActivated()) {
             whenDone.run(false, "NOT_LOGGED_IN");
             return;
@@ -249,6 +329,9 @@ public class MyketBillingController {
             // Finish any purchase that was paid but not delivered, then start a new one.
             recoverPending(acc, () -> {
                 final String payload = acc.getUserConfig().getClientUserId() + ":" + Utilities.random.nextLong();
+                if (adMeta != null) {
+                    saveAdMeta(payload, adMeta);
+                }
                 try {
                     helper.launchPurchaseFlow(activity, sku, (result, purchase) -> {
                         if (result.isFailure() || purchase == null) {
@@ -311,7 +394,8 @@ public class MyketBillingController {
         final String token = purchase.getToken();
         final long stars = starsForSku(purchase.getSku());
         final PremiumPlan plan = planForSku(purchase.getSku());
-        if (stars == 0 && plan == null) {
+        final AdPlan adPlan = adPlanForSku(purchase.getSku());
+        if (stars == 0 && plan == null && adPlan == null) {
             whenDone.run(false, "UNKNOWN_SKU");
             return;
         }
@@ -337,6 +421,15 @@ public class MyketBillingController {
             o.put("sku", purchase.getSku());
             o.put("originalJson", purchase.getOriginalJson());
             o.put("signature", purchase.getSignature());
+            if (adPlan != null) {
+                final JSONObject adMeta = loadAdMeta(purchase.getDeveloperPayload());
+                if (adMeta == null) {
+                    synchronized (processingTokens) { processingTokens.remove(token); }
+                    whenDone.run(false, "AD_META_MISSING");
+                    return;
+                }
+                o.put("ad", adMeta);
+            }
             req.receipt.data = o.toString();
         } catch (Exception e) {
             FileLog.e(e);
@@ -344,7 +437,7 @@ public class MyketBillingController {
             whenDone.run(false, "RECEIPT_ERROR");
             return;
         }
-        if (plan != null) {
+        if (plan != null || adPlan != null) {
             req.purpose = new TLRPC.TL_inputStorePaymentPremiumSubscription();
         } else {
             final TLRPC.TL_inputStorePaymentStarsTopup purpose = new TLRPC.TL_inputStorePaymentStarsTopup();
@@ -361,6 +454,9 @@ public class MyketBillingController {
                 try {
                     helper.consumeAsync(purchase, (p, r) -> {
                         synchronized (processingTokens) { processingTokens.remove(token); }
+                        if (r.isSuccess() && adPlan != null) {
+                            clearAdMeta(purchase.getDeveloperPayload());
+                        }
                         if (!r.isSuccess()) {
                             FileLog.d(TAG + ": consume failed: " + r.getMessage());
                         }
