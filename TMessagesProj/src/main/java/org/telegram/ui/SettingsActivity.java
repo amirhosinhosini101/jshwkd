@@ -973,7 +973,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 }
                 break;
             }
-            case 25: {
+            case 27: {
                 openMyketComment();
                 break;
             }
