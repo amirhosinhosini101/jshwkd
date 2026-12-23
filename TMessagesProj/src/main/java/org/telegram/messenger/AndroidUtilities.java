@@ -4787,7 +4787,6 @@ public class AndroidUtilities {
     }
 
     public static boolean handleProxyIntent(Activity activity, Intent intent, boolean invoked) {
-        if (true) return false; // proxy links disabled
         if (intent == null) {
             return false;
         }

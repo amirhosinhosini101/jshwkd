@@ -351,7 +351,6 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
 
     @Override
     public boolean onFragmentCreate() {
-        if (true) return false; // proxy page disabled
         super.onFragmentCreate();
 
         SharedConfig.loadProxyList();
