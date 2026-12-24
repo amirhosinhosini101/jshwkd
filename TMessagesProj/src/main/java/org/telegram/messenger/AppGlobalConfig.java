@@ -103,7 +103,7 @@ public class AppGlobalConfig {
      * network starts ({@link #mtprotoEngineAtStart}), so a change takes effect after a restart. While the key is absent:
      * on in the beta builds (public and private), off in the others.
      */
-    public final ConfigBoolean androidMtprotoEngine = ConfigBoolean.builder().name("android_mtproto_engine").defaultValue(BuildConfig.DEBUG_VERSION || BuildConfig.DEBUG_PRIVATE_VERSION).ifAbsent(AbsentPolicy.RESET_TO_DEFAULT).build(registry);
+    public final ConfigBoolean androidMtprotoEngine = ConfigBoolean.builder().name("android_mtproto_engine").defaultValue(false).ifAbsent(AbsentPolicy.RESET_TO_DEFAULT).build(registry);
 
     /** account.reportSimBindDiagnostics accepts events from this account (scope, official API ID, cohort). Off while the key is absent. */
     public final ConfigBoolean simBindDiagnostics = ConfigBoolean.builder().name("sim_bind_diagnostics").ifAbsent(AbsentPolicy.RESET_TO_DEFAULT).build(registry);
