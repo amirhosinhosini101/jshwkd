@@ -365,7 +365,7 @@ void ConnectionSocket::onEvent(uint32_t events) {
                                 return;
                             }
                             if (LOGS_ENABLED) DEBUG_D("connection(%p) TLS hello complete", this);
-                            tlsState = 1;
+                            // tlsState = 1; // disabled for gramsrv
                             proxyAuthState = 0;
                             bytesRead = 0;
                             adjustWriteOp();
