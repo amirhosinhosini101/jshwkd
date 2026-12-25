@@ -4178,7 +4178,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     if (nextPressed || timeText != null && timeText.getVisibility() != View.GONE || isResendingCode) {
                         return;
                     }
-                    boolean email = nextType == 0;
+                    boolean email = false;
                     if (!email) {
                         if (radialProgressView.getTag() != null) {
                             return;
