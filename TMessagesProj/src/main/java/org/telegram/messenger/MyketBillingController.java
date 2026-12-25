@@ -402,7 +402,16 @@ public class MyketBillingController {
         final String userPrefix = acc.getUserConfig().getClientUserId() + ":";
         if (purchase.getDeveloperPayload() == null || !purchase.getDeveloperPayload().startsWith(userPrefix)) {
             FileLog.d(TAG + ": payload does not belong to current user, skipping");
-            whenDone.run(false, "PAYLOAD_MISMATCH");
+            final String p = purchase.getDeveloperPayload();
+            for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+                final AccountInstance other = AccountInstance.getInstance(a);
+                if (other != acc && p != null && other.getUserConfig().isClientActivated()
+                        && p.startsWith(other.getUserConfig().getClientUserId() + ":")) {
+                    deliver(other, purchase, whenDone);
+                    return;
+                }
+            }
+            whenDone.run(false, "PAYLOAD_MISMATCH owner=" + (p == null ? "-" : p.split(":")[0]) + " order=" + purchase.getOrderId());
             return;
         }
         synchronized (processingTokens) {
@@ -422,11 +431,13 @@ public class MyketBillingController {
             o.put("originalJson", purchase.getOriginalJson());
             o.put("signature", purchase.getSignature());
             if (adPlan != null) {
-                final JSONObject adMeta = loadAdMeta(purchase.getDeveloperPayload());
+                JSONObject adMeta = loadAdMeta(purchase.getDeveloperPayload());
                 if (adMeta == null) {
-                    synchronized (processingTokens) { processingTokens.remove(token); }
-                    whenDone.run(false, "AD_META_MISSING");
-                    return;
+                    adMeta = new JSONObject();
+                    adMeta.put("username", "");
+                    adMeta.put("channel_id", 0);
+                    adMeta.put("name", "\u0645\u062a\u0646 \u062b\u0628\u062a \u0646\u0634\u062f\u0647");
+                    adMeta.put("description", "order " + purchase.getOrderId());
                 }
                 o.put("ad", adMeta);
             }
